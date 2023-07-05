@@ -1,5 +1,4 @@
-use crate::format::BitcoinFormat;
-use crate::network::BitcoinNetwork;
+use crate::{BitcoinFormat, BitcoinNetwork, Prefix};
 use anychain_core::no_std::*;
 use anychain_core::{AddressError, Network, NetworkError};
 
@@ -15,22 +14,34 @@ impl Network for Bitcoin {
 
 impl BitcoinNetwork for Bitcoin {
     /// Returns the address prefix of the given network.
-    fn to_address_prefix(format: &BitcoinFormat) -> Vec<u8> {
+    fn to_address_prefix(format: BitcoinFormat) -> Prefix {
         match format {
-            BitcoinFormat::P2PKH => vec![0x00],
-            BitcoinFormat::P2WSH => vec![0x00],
-            BitcoinFormat::P2SH_P2WPKH => vec![0x05],
-            BitcoinFormat::Bech32 => vec![0x62, 0x63],
+            BitcoinFormat::P2PKH => Prefix::Version(0x00),
+            BitcoinFormat::P2WSH => Prefix::Version(0x00),
+            BitcoinFormat::P2SH_P2WPKH => Prefix::Version(0x05),
+            BitcoinFormat::Bech32 => Prefix::AddressPrefix("bc".to_string()),
+            f => panic!("{} does not support address format {}", Self::NAME, f),
         }
     }
 
     /// Returns the network of the given address prefix.
-    fn from_address_prefix(prefix: &[u8]) -> Result<Self, AddressError> {
-        match (prefix[0], prefix[1]) {
-            (0x00, _) | (0x05, _) | (0x62, 0x63) => Ok(Self),
-            _ => Err(AddressError::InvalidPrefix(String::from_utf8(
-                prefix.to_owned(),
-            )?)),
+    fn from_address_prefix(prefix: Prefix) -> Result<Self, AddressError> {
+        match prefix {
+            Prefix::Version(version) => match version {
+                0x00 | 0x05 => Ok(Self),
+                _ => Err(AddressError::Message(format!(
+                    "Invalid version byte {:#0x} for network {}",
+                    version,
+                    Self::NAME,
+                ))),
+            },
+            Prefix::AddressPrefix(prefix) => match prefix.as_str() {
+                "bc" => Ok(Self),
+                _ => Err(AddressError::Message(format!(
+                    "Invalid Bech32 prefix for network {}",
+                    Self::NAME,
+                ))),
+            },
         }
     }
 }
