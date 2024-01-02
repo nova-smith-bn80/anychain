@@ -11,9 +11,10 @@ impl Network for Kusama {
 }
 
 impl PolkadotNetwork for Kusama {
-    fn version() -> u8 {
-        0x02
-    }
+    const VERSION: u8 = 0x02;
+    const PALLET_ASSET: u8 = 4;
+    const TRANSFER_ALLOW_DEATH: u8 = 0;
+    const TRANSFER_KEEP_ALIVE: u8 = 3;
 }
 
 impl FromStr for Kusama {
